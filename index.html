@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>情緒天氣 Mood Weather</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:linear-gradient(180deg,#0b2740,#0a1626 55%);color:#eaf4ff;min-height:100vh}
+header{padding:26px 16px 4px;text-align:center}h1{margin:0;font-size:clamp(26px,6vw,42px)}h1 span{color:#38bdf8}
+.sub{color:#a8c8e8;margin:8px auto;max-width:720px;line-height:1.65}
+main{max-width:920px;margin:auto;padding:12px}
+.card{background:#10263de8;border:1px solid #1f4a73;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 30px #0007}
+.card h2{margin:0 0 12px;font-size:18px;color:#7dd3fc}
+label{display:block;font-size:13px;color:#a8c8e8;margin:10px 0 4px}
+input,textarea{width:100%;background:#081a2e;color:#fff;border:1px solid #2a5d8f;border-radius:10px;padding:10px;font-size:15px;font-family:inherit}
+textarea{min-height:64px;resize:vertical}input[type=range]{padding:0;accent-color:#38bdf8}
+button{background:#163a5c;color:#fff;border:1px solid #2a5d8f;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer;font-family:inherit}
+button:hover{background:#1d4a75}button.primary{background:#0284c7;border-color:#0284c7;font-weight:800}
+button.small{padding:5px 10px;font-size:13px}
+.weathers{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}
+.weather{padding:12px 4px;text-align:center;font-size:15px}.weather .e{display:block;font-size:28px}
+.weather.on{background:#f59e0b;border-color:#f59e0b;color:#1c1206;font-weight:800}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:#081a2e;border:1px solid #1f4a73;border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:26px;color:#38bdf8}.stat small{color:#a8c8e8}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.cal-head b{font-size:18px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-dow{text-align:center;color:#a8c8e8;font-size:13px;padding:4px 0}
+.cal-cell{min-height:58px;border-radius:10px;border:1px solid #1f4a73;background:#081a2e;padding:5px;font-size:13px;cursor:pointer;color:#eaf4ff;text-align:left}
+.cal-cell.out{opacity:.32}.cal-cell.today{outline:2px solid #f59e0b}.cal-cell.sel{outline:2px solid #fff}
+.cal-cell .we{font-size:20px;display:block}.cal-cell .mv{font-weight:800}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:#a8c8e8;margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+canvas{width:100%;height:auto;background:#081a2e;border:1px solid #1f4a73;border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid #1f4a73;text-align:left}
+th{color:#7dd3fc}.banner{background:#3a2a10;border:1px solid #a87b2a;border-radius:12px;padding:10px 14px;margin:12px 0;font-size:14px;line-height:1.6}
+.badge{display:inline-block;background:#2a5d8f;border-radius:6px;padding:1px 7px;font-size:12px;margin-left:6px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.msg{font-size:14px;color:#86efac;min-height:20px;margin-top:8px}
+footer{max-width:920px;margin:auto;padding:8px 16px 34px;color:#7d9bbd;font-size:13px;line-height:1.7}
+</style></head><body>
+<header><h1>🌤️ 情緒<span>天氣</span></h1>
+<p class="sub">每天花十秒，幫心情報一次天氣：今天是晴天、多雲，還是雷雨？用月曆與趨勢圖，看見情緒的季節變化。資料只存在你的瀏覽器裡。</p></header>
+<main>
+<div class="banner" id="sampleBanner" hidden>📝 目前顯示的是<b>範例</b>紀錄（標有「範例」），方便你先看看月曆與趨勢圖。完成今天的打卡，或按「清除範例」從空白開始。
+<div class="toolbar"><button class="small" id="clearSampleBtn">清除範例</button></div></div>
+
+<section class="card"><h2>📍 今日情緒打卡</h2>
+<label for="mDate">日期（同一天重複打卡會更新當天紀錄）</label><input type="date" id="mDate">
+<label>今天的情緒天氣</label><div class="weathers" id="weatherBtns"></div>
+<div class="row"><div><label for="mMood">心情指數 <b id="moodVal">7</b>/10</label><input type="range" id="mMood" min="1" max="10" step="1" value="7"></div>
+<div><label for="mEnergy">精力指數 <b id="energyVal">6</b>/10</label><input type="range" id="mEnergy" min="1" max="10" step="1" value="6"></div></div>
+<label for="mNote">一句話筆記（可留空）</label><textarea id="mNote" placeholder="例如：開會很順，晚上去跑步了"></textarea>
+<div class="toolbar"><button class="primary" id="saveBtn">儲存打卡</button><button id="deleteBtn">刪除這天</button></div>
+<div class="msg" id="formMsg"></div></section>
+
+<section class="card"><h2>📊 情緒統計</h2>
+<div class="stats">
+<div class="stat"><b id="statStreak">0</b><small>連續打卡（天）</small></div>
+<div class="stat"><b id="statAvg7">–</b><small>近 7 天平均心情</small></div>
+<div class="stat"><b id="statAvg30">–</b><small>近 30 天平均心情</small></div>
+<div class="stat"><b id="statEnergy7">–</b><small>近 7 天平均精力</small></div>
+<div class="stat"><b id="statTotal">0</b><small>總打卡天數</small></div>
+</div>
+<h3 style="color:#7dd3fc">心情趨勢（近 30 天）</h3>
+<canvas id="trendCanvas" width="860" height="260"></canvas>
+<h3 style="color:#7dd3fc">各天氣的平均精力 / 心情</h3>
+<table><thead><tr><th>天氣</th><th>天數</th><th>平均心情</th><th>平均精力</th></tr></thead><tbody id="weatherStats"></tbody></table>
+</section>
+
+<section class="card"><h2>🗓️ 情緒月曆</h2>
+<div class="cal-head"><button class="small" id="prevMonthBtn">◀ 上個月</button><b id="calTitle"></b><button class="small" id="nextMonthBtn">下個月 ▶</button></div>
+<div class="cal-grid" id="calGrid"></div>
+<div class="legend"><span><i style="background:hsl(0,75%,45%)"></i>心情低落</span><span><i style="background:hsl(45,85%,48%)"></i>普通</span><span><i style="background:hsl(130,65%,42%)"></i>心情很好</span><span>點日期可查看 / 編輯當天紀錄</span></div>
+<div class="msg" id="calMsg"></div></section>
+</main>
+<footer>免責聲明：本工具僅供自我覺察與娛樂之用，不構成醫療或心理健康建議，也不能取代專業診斷與治療。若你長期情緒低落或有自傷念頭，請立即尋求專業協助（如台灣安心專線 1925）。所有資料僅儲存在你的瀏覽器 localStorage，不會上傳到任何伺服器。</footer>
+<script>
+"use strict";
+const KEY="moodWeatherV1";
+const WEATHERS=[
+ {name:"晴",emoji:"☀️",suggest:9},{name:"多雲",emoji:"⛅",suggest:7},
+ {name:"陰",emoji:"☁️",suggest:5},{name:"雨",emoji:"🌧️",suggest:4},
+ {name:"雷雨",emoji:"⛈️",suggest:2},{name:"雪",emoji:"❄️",suggest:6},
+ {name:"彩虹",emoji:"🌈",suggest:10}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmtDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function todayStr(){return fmtDate(new Date());}
+function addDaysStr(s,n){const[y,m,d]=s.split("-").map(Number);return fmtDate(new Date(y,m-1,d+n));}
+function diffDays(a,b){const p=s=>{const[y,m,d]=s.split("-").map(Number);return Date.UTC(y,m-1,d);};return Math.round((p(a)-p(b))/864e5);}
+function isValidDate(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||""))return false;const[y,m,d]=s.split("-").map(Number);const dt=new Date(y,m-1,d);return dt.getFullYear()===y&&dt.getMonth()===m-1&&dt.getDate()===d;}
+function clamp110(v){v=Number(v);if(!isFinite(v))v=5;return Math.max(1,Math.min(10,Math.round(v)));}
+function weatherOf(name){return WEATHERS.find(w=>w.name===name)||WEATHERS[1];}
+function moodColor(mood){const hue=Math.round((clamp110(mood)-1)/9*130);return `hsl(${hue},72%,42%)`;}
+function sanitize(raw){
+ if(!raw||typeof raw!=="object"||!isValidDate(raw.date))return null;
+ return{date:raw.date,mood:clamp110(raw.mood),energy:clamp110(raw.energy),
+  weather:WEATHERS.some(w=>w.name===raw.weather)?raw.weather:"多雲",
+  note:String(raw.note||"").slice(0,300),sample:!!raw.sample};
+}
+function seedEntries(){
+ const t=todayStr();
+ const pat=[["晴",9,8],["多雲",7,6],["陰",5,5],["雨",4,4],["多雲",6,6],["晴",8,7],["彩虹",10,9],
+  ["多雲",7,7],["雷雨",2,3],["雨",4,5],["陰",5,4],["多雲",6,6],["晴",9,8],["晴",8,9],
+  ["雪",6,5],["多雲",7,6],["陰",5,5],["晴",8,7],["多雲",7,8],["晴",9,9],["多雲",7,6]];
+ return pat.map((p,i)=>({date:addDaysStr(t,-(pat.length-1-i)),weather:p[0],mood:p[1],energy:p[2],
+  note:i===pat.length-1?"範例：今天天氣不錯，適合散步。":"",sample:true}));
+}
+let entries=null,selectedWeather="多雲",calYear,calMonth,selectedDate=todayStr();
+function load(){
+ try{const raw=localStorage.getItem(KEY);
+  if(raw===null){entries=seedEntries();save();}
+  else{const arr=JSON.parse(raw);const map={};
+   (Array.isArray(arr)?arr:[]).map(sanitize).filter(Boolean).forEach(e=>map[e.date]=e);
+   entries=Object.values(map).sort((a,b)=>a.date.localeCompare(b.date));}
+ }catch(e){entries=[];}
+ return entries;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(entries));}catch(e){}}
+function getEntries(){if(entries===null)load();return entries.slice();}
+function getEntry(date){return getEntries().find(e=>e.date===date)||null;}
+function upsertEntry(input){
+ if(entries===null)load();
+ if(!input||!isValidDate(input.date))throw new Error("日期格式不正確");
+ if(input.weather&&!WEATHERS.some(w=>w.name===input.weather))throw new Error("未知的天氣類型");
+ const e=sanitize(Object.assign({},input,{sample:false}));
+ const i=entries.findIndex(x=>x.date===e.date);
+ if(i>=0)entries[i]=e;else entries.push(e);
+ entries.sort((a,b)=>a.date.localeCompare(b.date));save();renderAll();return e;
+}
+function deleteEntry(date){
+ if(entries===null)load();
+ const before=entries.length;entries=entries.filter(e=>e.date!==date);
+ if(entries.length===before)return false;save();renderAll();return true;
+}
+function clearSamples(){
+ if(entries===null)load();
+ const before=entries.length;entries=entries.filter(e=>!e.sample);save();renderAll();
+ return before-entries.length;
+}
+function streak(list,today){
+ today=today||todayStr();
+ const set=new Set((list||getEntries()).map(e=>e.date));
+ let cur=set.has(today)?today:addDaysStr(today,-1);
+ if(!set.has(cur))return 0;
+ let n=0;while(set.has(cur)){n++;cur=addDaysStr(cur,-1);}return n;
+}
+function recent(list,days,today){
+ today=today||todayStr();
+ return(list||getEntries()).filter(e=>{const d=diffDays(today,e.date);return d>=0&&d<days;});
+}
+function average(list,key){return list.length?list.reduce((s,e)=>s+e[key],0)/list.length:null;}
+function avgMood(list,days,today){return average(recent(list,days,today),"mood");}
+function avgEnergy(list,days,today){return average(recent(list,days,today),"energy");}
+function weatherStats(list){
+ const ds=list||getEntries();
+ return WEATHERS.map(w=>{const rows=ds.filter(e=>e.weather===w.name);
+  return{weather:w.name,emoji:w.emoji,count:rows.length,
+   avgMood:average(rows,"mood"),avgEnergy:average(rows,"energy")};});
+}
+function trendData(list,days,today){
+ days=days||30;today=today||todayStr();
+ const map={};(list||getEntries()).forEach(e=>map[e.date]=e);
+ const out=[];for(let i=days-1;i>=0;i--){const date=addDaysStr(today,-i);
+  out.push({date,entry:map[date]||null});}
+ return out;
+}
+function calendarData(year,month,list){
+ const map={};(list||getEntries()).forEach(e=>map[e.date]=e);
+ const first=new Date(year,month-1,1);
+ const startOffset=first.getDay();
+ const daysInMonth=new Date(year,month,0).getDate();
+ const cells=Math.ceil((startOffset+daysInMonth)/7)*7;
+ const out=[];
+ for(let i=0;i<cells;i++){const dt=new Date(year,month-1,1-startOffset+i);
+  const date=fmtDate(dt);
+  out.push({date,day:dt.getDate(),inMonth:dt.getMonth()===month-1,entry:map[date]||null});}
+ return out;
+}
+function stats(list,today){
+ const ds=list||getEntries();
+ return{total:ds.length,streak:streak(ds,today),
+  avgMood7:avgMood(ds,7,today),avgMood30:avgMood(ds,30,today),
+  avgEnergy7:avgEnergy(ds,7,today),avgEnergy30:avgEnergy(ds,30,today),
+  sampleCount:ds.filter(e=>e.sample).length,weather:weatherStats(ds)};
+}
+/* ---------- UI ---------- */
+function renderWeatherBtns(){
+ $("weatherBtns").innerHTML=WEATHERS.map(w=>
+  `<button type="button" class="weather${w.name===selectedWeather?" on":""}" data-weather="${w.name}"><span class="e">${w.emoji}</span>${w.name}</button>`).join("");
+ document.querySelectorAll("[data-weather]").forEach(b=>b.addEventListener("click",()=>{
+  selectedWeather=b.dataset.weather;
+  $("mMood").value=weatherOf(selectedWeather).suggest;$("moodVal").textContent=$("mMood").value;
+  renderWeatherBtns();
+ }));
+}
+function fillForm(date){
+ selectedDate=date;$("mDate").value=date;
+ const e=getEntry(date);
+ if(e){selectedWeather=e.weather;$("mMood").value=e.mood;$("mEnergy").value=e.energy;$("mNote").value=e.note;}
+ else{$("mNote").value="";}
+ $("moodVal").textContent=$("mMood").value;$("energyVal").textContent=$("mEnergy").value;
+ renderWeatherBtns();
+}
+function drawTrend(){
+ const cv=$("trendCanvas");if(!cv)return;
+ let ctx=null;try{ctx=cv.getContext("2d");}catch(e){}
+ if(!ctx)return;
+ const W=cv.width,H=cv.height,pad=34;
+ ctx.clearRect(0,0,W,H);
+ ctx.strokeStyle="#1f4a73";ctx.fillStyle="#a8c8e8";ctx.font="13px system-ui";
+ [1,5,10].forEach(v=>{const y=H-pad-(v-1)/9*(H-pad*2);
+  ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(W-12,y);ctx.stroke();ctx.fillText(String(v),8,y+4);});
+ const data=trendData(null,30);
+ const x=i=>pad+i/(data.length-1)*(W-pad-16);
+ const y=v=>H-pad-(v-1)/9*(H-pad*2);
+ const line=(key,color)=>{ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.beginPath();let started=false;
+  data.forEach((d,i)=>{if(!d.entry){started=false;return;}
+   if(!started){ctx.moveTo(x(i),y(d.entry[key]));started=true;}else ctx.lineTo(x(i),y(d.entry[key]));});
+  ctx.stroke();ctx.fillStyle=color;
+  data.forEach((d,i)=>{if(d.entry){ctx.beginPath();ctx.arc(x(i),y(d.entry[key]),3.5,0,7);ctx.fill();}});};
+ line("mood","#38bdf8");line("energy","#f59e0b");
+ ctx.fillStyle="#38bdf8";ctx.fillText("— 心情",pad,18);
+ ctx.fillStyle="#f59e0b";ctx.fillText("— 精力",pad+70,18);
+ ctx.fillStyle="#a8c8e8";
+ ctx.fillText(data[0].date.slice(5),pad,H-10);
+ ctx.fillText(data[data.length-1].date.slice(5),W-52,H-10);
+}
+function renderStats(){
+ const s=stats();const fmt=v=>v===null?"–":v.toFixed(1);
+ $("statStreak").textContent=s.streak;$("statAvg7").textContent=fmt(s.avgMood7);
+ $("statAvg30").textContent=fmt(s.avgMood30);$("statEnergy7").textContent=fmt(s.avgEnergy7);
+ $("statTotal").textContent=s.total;
+ $("weatherStats").innerHTML=s.weather.map(w=>
+  `<tr><td>${w.emoji} ${w.weather}</td><td>${w.count}</td><td>${fmt(w.avgMood)}</td><td>${fmt(w.avgEnergy)}</td></tr>`).join("");
+ $("sampleBanner").hidden=s.sampleCount===0;
+ drawTrend();
+}
+function renderCalendar(){
+ $("calTitle").textContent=calYear+" 年 "+calMonth+" 月";
+ const dows=["日","一","二","三","四","五","六"];
+ let html=dows.map(d=>`<div class="cal-dow">週${d}</div>`).join("");
+ html+=calendarData(calYear,calMonth).map(c=>{
+  const e=c.entry;const bg=e?`background:${moodColor(e.mood)};color:#fff`:"";
+  return`<button type="button" class="cal-cell${c.inMonth?"":" out"}${c.date===todayStr()?" today":""}${c.date===selectedDate?" sel":""}" data-date="${c.date}" style="${bg}" title="${esc(c.date)}${e?" 心情 "+e.mood+"/10":""}">
+   ${c.day}${e?`<span class="we">${weatherOf(e.weather).emoji}</span><span class="mv">${e.mood}</span>${e.sample?'<span class="badge">範例</span>':""}`:""}</button>`;
+ }).join("");
+ $("calGrid").innerHTML=html;
+ document.querySelectorAll("#calGrid [data-date]").forEach(b=>b.addEventListener("click",()=>{
+  fillForm(b.dataset.date);renderCalendar();
+  const e=getEntry(b.dataset.date);
+  $("calMsg").textContent=e?`${e.date}：${weatherOf(e.weather).emoji} ${e.weather} · 心情 ${e.mood}/10 · 精力 ${e.energy}/10${e.note?" · "+e.note:""}${e.sample?"（範例）":""}`
+   :`${b.dataset.date}：尚無紀錄，可在上方打卡表單新增。`;
+ }));
+}
+function renderAll(){if(!$("calGrid"))return;renderStats();renderCalendar();}
+function shiftMonth(n){calMonth+=n;if(calMonth<1){calMonth=12;calYear--;}if(calMonth>12){calMonth=1;calYear++;}renderCalendar();}
+function init(){
+ load();
+ const now=new Date();calYear=now.getFullYear();calMonth=now.getMonth()+1;
+ fillForm(todayStr());
+ $("mMood").addEventListener("input",e=>$("moodVal").textContent=e.target.value);
+ $("mEnergy").addEventListener("input",e=>$("energyVal").textContent=e.target.value);
+ $("mDate").addEventListener("change",e=>{if(isValidDate(e.target.value)){fillForm(e.target.value);renderCalendar();}});
+ $("saveBtn").addEventListener("click",()=>{
+  try{const e=upsertEntry({date:$("mDate").value,weather:selectedWeather,
+    mood:$("mMood").value,energy:$("mEnergy").value,note:$("mNote").value});
+   selectedDate=e.date;renderCalendar();
+   $("formMsg").textContent=`已儲存 ${e.date} 的情緒天氣：${weatherOf(e.weather).emoji} ${e.weather} ✅`;}
+  catch(err){$("formMsg").textContent="⚠️ "+err.message;}
+ });
+ $("deleteBtn").addEventListener("click",()=>{
+  const d=$("mDate").value;
+  $("formMsg").textContent=deleteEntry(d)?`已刪除 ${d} 的紀錄。`:`${d} 沒有紀錄可刪除。`;
+  fillForm(d);renderCalendar();
+ });
+ $("clearSampleBtn").addEventListener("click",()=>{
+  const n=clearSamples();fillForm(todayStr());
+  $("formMsg").textContent=`已清除 ${n} 筆範例紀錄。`;});
+ $("prevMonthBtn").addEventListener("click",()=>shiftMonth(-1));
+ $("nextMonthBtn").addEventListener("click",()=>shiftMonth(1));
+ renderAll();
+}
+window.__app={WEATHERS,KEY,upsertEntry,deleteEntry,clearSamples,getEntries,getEntry,streak,recent,
+ avgMood,avgEnergy,weatherStats,trendData,calendarData,stats,moodColor,weatherOf,
+ isValidDate,addDaysStr,diffDays,todayStr,renderAll,load,
+ get selectedWeather(){return selectedWeather;}};
+init();
+</script></body></html>
